@@ -1,24 +1,96 @@
+"use client";
+
 import Link from "next/link";
+import { FormEvent, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { supabase } from "@/lib/supabase";
 
 export default function LoginPage() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const confirmed = searchParams.get("confirmed") === "1";
+
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    setLoading(true);
+
+    const { error: loginError } = await supabase.auth.signInWithPassword({
+      email,
+      password,
+    });
+
+    setLoading(false);
+
+    if (loginError) {
+      setError(loginError.message);
+      return;
+    }
+
+    router.push("/dashboard");
+    router.refresh();
+  }
+
   return (
     <main className="authPage">
       <section className="authCard">
         <Link className="brand centered" href="/">
-          <span className="brandMark">PV</span><span>PLAYERVISION</span>
+          <span className="brandMark">PV</span>
+          <span>PLAYERVISION</span>
         </Link>
+
         <p className="eyebrow">WELCOME BACK</p>
         <h1>Log in to your account</h1>
-        <form>
-          <label>Email address<input type="email" placeholder="you@example.com" required /></label>
-          <label>Password<input type="password" placeholder="Your password" required /></label>
+
+        {confirmed && (
+          <p className="formMessage successMessage">
+            Your email has been confirmed. You can now log in.
+          </p>
+        )}
+
+        <form onSubmit={handleSubmit}>
+          <label>
+            Email address
+            <input
+              type="email"
+              placeholder="you@example.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+            />
+          </label>
+
+          <label>
+            Password
+            <input
+              type="password"
+              placeholder="Your password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+            />
+          </label>
+
           <div className="formRow">
-            <label className="check"><input type="checkbox" /> Remember me</label>
+            <span />
             <Link href="/forgot-password">Forgot password?</Link>
           </div>
-          <button className="button full" type="submit">Log in</button>
+
+          {error && <p className="formMessage errorMessage">{error}</p>}
+
+          <button className="button full" type="submit" disabled={loading}>
+            {loading ? "Logging in..." : "Log in"}
+          </button>
         </form>
-        <p className="authFooter">No account yet? <Link href="/register">Create profile</Link></p>
+
+        <p className="authFooter">
+          No account yet? <Link href="/register">Create profile</Link>
+        </p>
       </section>
     </main>
   );
