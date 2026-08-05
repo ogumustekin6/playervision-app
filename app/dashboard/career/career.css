@@ -189,3 +189,24 @@ grid-template-columns:1fr;
 }
 
 }
+.careerChecks {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 18px 0;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #fff;
+}
+
+.check input {
+  width: 18px;
+  height: 18px;
+  accent-color: #4f8cff;
+}
