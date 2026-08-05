@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { FormEvent, useState } from "react";
 import "../dashboard.css";
+import "./career.css";
 
 type CareerEntry = {
   id: number;
@@ -13,7 +14,14 @@ type CareerEntry = {
   startYear: string;
   endYear: string;
   current: boolean;
-  description: string;
+  captain: boolean;
+};
+
+type Honour = {
+  id: number;
+  title: string;
+  year: string;
+  result: string;
 };
 
 export default function CareerPage() {
@@ -27,7 +35,7 @@ export default function CareerPage() {
       startYear: "2025",
       endYear: "",
       current: true,
-      description: "Current club.",
+      captain: false,
     },
     {
       id: 2,
@@ -38,7 +46,16 @@ export default function CareerPage() {
       startYear: "2023",
       endYear: "2025",
       current: false,
-      description: "Youth development period.",
+      captain: true,
+    },
+  ]);
+
+  const [honours, setHonours] = useState<Honour[]>([
+    {
+      id: 1,
+      title: "Regional Championship",
+      year: "2024",
+      result: "Winner",
     },
   ]);
 
@@ -49,10 +66,15 @@ export default function CareerPage() {
   const [startYear, setStartYear] = useState("");
   const [endYear, setEndYear] = useState("");
   const [current, setCurrent] = useState(false);
-  const [description, setDescription] = useState("");
+  const [captain, setCaptain] = useState(false);
+
+  const [honourTitle, setHonourTitle] = useState("");
+  const [honourYear, setHonourYear] = useState("");
+  const [honourResult, setHonourResult] = useState("");
+
   const [message, setMessage] = useState("");
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  function handleCareerSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     const newEntry: CareerEntry = {
@@ -64,7 +86,7 @@ export default function CareerPage() {
       startYear,
       endYear: current ? "" : endYear,
       current,
-      description,
+      captain,
     };
 
     setEntries((currentEntries) => [newEntry, ...currentEntries]);
@@ -76,13 +98,37 @@ export default function CareerPage() {
     setStartYear("");
     setEndYear("");
     setCurrent(false);
-    setDescription("");
+    setCaptain(false);
     setMessage("Career entry added.");
+  }
+
+  function handleHonourSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    const newHonour: Honour = {
+      id: Date.now(),
+      title: honourTitle,
+      year: honourYear,
+      result: honourResult,
+    };
+
+    setHonours((currentHonours) => [newHonour, ...currentHonours]);
+
+    setHonourTitle("");
+    setHonourYear("");
+    setHonourResult("");
+    setMessage("Honour added.");
   }
 
   function removeEntry(id: number) {
     setEntries((currentEntries) =>
       currentEntries.filter((entry) => entry.id !== id)
+    );
+  }
+
+  function removeHonour(id: number) {
+    setHonours((currentHonours) =>
+      currentHonours.filter((honour) => honour.id !== id)
     );
   }
 
@@ -127,210 +173,297 @@ export default function CareerPage() {
           </Link>
         </header>
 
-        <section
-          style={{
-            display: "grid",
-            gridTemplateColumns: "minmax(320px, 0.85fr) minmax(480px, 1.4fr)",
-            gap: "24px",
-          }}
-        >
-          <article className="panel">
-            <p className="eyebrow">ADD CAREER ENTRY</p>
-            <h2>Add club or academy</h2>
+        <section className="careerGrid">
+          <div className="careerForms">
+            <article className="panel">
+              <p className="eyebrow">ADD CAREER ENTRY</p>
+              <h2>Add club or academy</h2>
 
-            <form
-              onSubmit={handleSubmit}
-              style={{
-                display: "grid",
-                gap: "16px",
-                marginTop: "24px",
-              }}
-            >
-              <label>
-                Club or academy
-                <input
-                  type="text"
-                  placeholder="For example: VV Papendrecht"
-                  value={club}
-                  onChange={(event) => setClub(event.target.value)}
-                  required
-                />
-              </label>
-
-              <div className="twoColumns">
+              <form
+                className="careerForm"
+                onSubmit={handleCareerSubmit}
+              >
                 <label>
-                  Team
+                  Club or academy
                   <input
                     type="text"
-                    placeholder="U17, U21 or First team"
-                    value={team}
-                    onChange={(event) => setTeam(event.target.value)}
-                  />
-                </label>
-
-                <label>
-                  Position
-                  <input
-                    type="text"
-                    placeholder="LW"
-                    value={position}
-                    onChange={(event) => setPosition(event.target.value)}
-                  />
-                </label>
-
-                <label>
-                  Competition
-                  <input
-                    type="text"
-                    placeholder="Competition name"
-                    value={competition}
-                    onChange={(event) => setCompetition(event.target.value)}
-                  />
-                </label>
-
-                <label>
-                  Start year
-                  <input
-                    type="number"
-                    min="1990"
-                    max="2100"
-                    placeholder="2023"
-                    value={startYear}
-                    onChange={(event) => setStartYear(event.target.value)}
+                    placeholder="For example: VV Papendrecht"
+                    value={club}
+                    onChange={(event) => setClub(event.target.value)}
                     required
                   />
                 </label>
 
+                <div className="twoColumns">
+                  <label>
+                    Team
+                    <input
+                      type="text"
+                      placeholder="U17, U21 or First team"
+                      value={team}
+                      onChange={(event) => setTeam(event.target.value)}
+                    />
+                  </label>
+
+                  <label>
+                    Position
+                    <input
+                      type="text"
+                      placeholder="LW"
+                      value={position}
+                      onChange={(event) =>
+                        setPosition(event.target.value)
+                      }
+                    />
+                  </label>
+
+                  <label>
+                    Competition
+                    <input
+                      type="text"
+                      placeholder="Competition name"
+                      value={competition}
+                      onChange={(event) =>
+                        setCompetition(event.target.value)
+                      }
+                    />
+                  </label>
+
+                  <label>
+                    Start year
+                    <input
+                      type="number"
+                      min="1990"
+                      max="2100"
+                      placeholder="2023"
+                      value={startYear}
+                      onChange={(event) =>
+                        setStartYear(event.target.value)
+                      }
+                      required
+                    />
+                  </label>
+
+                  <label>
+                    End year
+                    <input
+                      type="number"
+                      min="1990"
+                      max="2100"
+                      placeholder="2025"
+                      value={endYear}
+                      onChange={(event) =>
+                        setEndYear(event.target.value)
+                      }
+                      disabled={current}
+                    />
+                  </label>
+                </div>
+
+                <div className="careerChecks">
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={current}
+                      onChange={(event) =>
+                        setCurrent(event.target.checked)
+                      }
+                    />
+                    This is my current club
+                  </label>
+
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={captain}
+                      onChange={(event) =>
+                        setCaptain(event.target.checked)
+                      }
+                    />
+                    I was team captain
+                  </label>
+                </div>
+
+                <button className="button full" type="submit">
+                  Add to career
+                </button>
+              </form>
+            </article>
+
+            <article className="panel">
+              <p className="eyebrow">HONOURS</p>
+              <h2>Add an achievement</h2>
+
+              <form
+                className="careerForm"
+                onSubmit={handleHonourSubmit}
+              >
                 <label>
-                  End year
+                  Honour or tournament
                   <input
-                    type="number"
-                    min="1990"
-                    max="2100"
-                    placeholder="2025"
-                    value={endYear}
-                    onChange={(event) => setEndYear(event.target.value)}
-                    disabled={current}
+                    type="text"
+                    placeholder="For example: Regional Championship"
+                    value={honourTitle}
+                    onChange={(event) =>
+                      setHonourTitle(event.target.value)
+                    }
+                    required
                   />
                 </label>
 
-                <label className="check">
-                  <input
-                    type="checkbox"
-                    checked={current}
-                    onChange={(event) => setCurrent(event.target.checked)}
-                  />
-                  This is my current club
-                </label>
+                <div className="twoColumns">
+                  <label>
+                    Year
+                    <input
+                      type="number"
+                      min="1990"
+                      max="2100"
+                      placeholder="2025"
+                      value={honourYear}
+                      onChange={(event) =>
+                        setHonourYear(event.target.value)
+                      }
+                      required
+                    />
+                  </label>
+
+                  <label>
+                    Result
+                    <input
+                      type="text"
+                      placeholder="Winner, runner-up or finalist"
+                      value={honourResult}
+                      onChange={(event) =>
+                        setHonourResult(event.target.value)
+                      }
+                    />
+                  </label>
+                </div>
+
+                <button className="button full" type="submit">
+                  Add honour
+                </button>
+              </form>
+            </article>
+
+            {message && (
+              <p className="formMessage successMessage">{message}</p>
+            )}
+          </div>
+
+          <div className="careerOverview">
+            <article className="panel">
+              <div className="panelHeader">
+                <div>
+                  <p className="eyebrow">CAREER TIMELINE</p>
+                  <h2>Club history</h2>
+                </div>
+
+                <span className="taskCount">
+                  {entries.length} entries
+                </span>
               </div>
 
-              <label>
-                Short description
-                <textarea
-                  rows={5}
-                  maxLength={500}
-                  placeholder="Optional: academy experience, championship, captaincy or development."
-                  value={description}
-                  onChange={(event) => setDescription(event.target.value)}
-                />
-              </label>
-
-              {message && (
-                <p className="formMessage successMessage">{message}</p>
-              )}
-
-              <button className="button full" type="submit">
-                Add to career
-              </button>
-            </form>
-          </article>
-
-          <article className="panel">
-            <div className="panelHeader">
-              <div>
-                <p className="eyebrow">CAREER TIMELINE</p>
-                <h2>Club history</h2>
-              </div>
-
-              <span className="taskCount">{entries.length} entries</span>
-            </div>
-
-            <div style={{ display: "grid", gap: "18px" }}>
-              {entries.map((entry) => (
-                <article
-                  key={entry.id}
-                  style={{
-                    position: "relative",
-                    padding: "22px",
-                    border: "1px solid var(--border)",
-                    borderRadius: "18px",
-                    background: "rgba(255,255,255,.035)",
-                  }}
-                >
-                  <div
-                    style={{
-                      display: "flex",
-                      justifyContent: "space-between",
-                      gap: "20px",
-                    }}
+              <div className="careerTimeline">
+                {entries.map((entry) => (
+                  <article
+                    className="careerTimelineItem"
+                    key={entry.id}
                   >
-                    <div>
-                      <span
-                        style={{
-                          display: "inline-block",
-                          marginBottom: "10px",
-                          color: entry.current ? "#7ce7c5" : "#75c7ff",
-                          fontSize: "12px",
-                          fontWeight: 800,
-                          letterSpacing: "1px",
-                        }}
-                      >
-                        {entry.current ? "CURRENT CLUB" : "PREVIOUS CLUB"}
-                      </span>
+                    <span
+                      className={
+                        entry.current
+                          ? "careerDot currentCareerDot"
+                          : "careerDot"
+                      }
+                    />
 
-                      <h3 style={{ margin: "0 0 8px", fontSize: "22px" }}>
-                        {entry.club}
-                      </h3>
+                    <div className="careerTimelineContent">
+                      <div className="careerTimelineTop">
+                        <div>
+                          <span className="careerStatus">
+                            {entry.current
+                              ? "Current club"
+                              : "Previous club"}
+                          </span>
 
-                      <p className="muted" style={{ margin: 0 }}>
+                          <h3>{entry.club}</h3>
+                        </div>
+
+                        <strong>
+                          {entry.startYear} –{" "}
+                          {entry.current
+                            ? "Present"
+                            : entry.endYear || "Unknown"}
+                        </strong>
+                      </div>
+
+                      <p>
                         {[entry.team, entry.position, entry.competition]
                           .filter(Boolean)
                           .join(" · ")}
                       </p>
+
+                      {entry.captain && (
+                        <span className="captainBadge">
+                          Team captain
+                        </span>
+                      )}
+
+                      <button
+                        type="button"
+                        className="removeCareerButton"
+                        onClick={() => removeEntry(entry.id)}
+                      >
+                        Remove
+                      </button>
                     </div>
+                  </article>
+                ))}
+              </div>
+            </article>
 
-                    <strong>
-                      {entry.startYear} –{" "}
-                      {entry.current ? "Present" : entry.endYear || "Unknown"}
-                    </strong>
-                  </div>
+            <article className="panel">
+              <div className="panelHeader">
+                <div>
+                  <p className="eyebrow">HONOURS</p>
+                  <h2>Achievements</h2>
+                </div>
 
-                  {entry.description && (
-                    <p
-                      className="muted"
-                      style={{ margin: "18px 0 0", lineHeight: 1.6 }}
-                    >
-                      {entry.description}
-                    </p>
-                  )}
+                <span className="taskCount">
+                  {honours.length} honours
+                </span>
+              </div>
 
-                  <button
-                    type="button"
-                    onClick={() => removeEntry(entry.id)}
-                    style={{
-                      marginTop: "18px",
-                      border: 0,
-                      background: "transparent",
-                      color: "#ff8fa1",
-                      cursor: "pointer",
-                    }}
-                  >
-                    Remove
-                  </button>
-                </article>
-              ))}
-            </div>
-          </article>
+              {honours.length === 0 ? (
+                <p className="muted">No honours added yet.</p>
+              ) : (
+                <div className="honoursList">
+                  {honours.map((honour) => (
+                    <article className="honourItem" key={honour.id}>
+                      <span className="honourIcon">🏆</span>
+
+                      <div>
+                        <h3>{honour.title}</h3>
+                        <p>
+                          {[honour.result, honour.year]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </p>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => removeHonour(honour.id)}
+                      >
+                        Remove
+                      </button>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </article>
+          </div>
         </section>
       </section>
     </main>
