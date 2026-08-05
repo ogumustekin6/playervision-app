@@ -1,5 +1,5 @@
 import Link from "next/link";
-
+import "./dashboard.css";
 const profileTasks = [
   {
     title: "Add a professional profile photo",
