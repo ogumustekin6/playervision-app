@@ -1,7 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import {
+  FormEvent,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 type ConversationType = "club" | "scout" | "agent" | "support";
 type FilterType = "all" | "unread" | ConversationType;
@@ -46,7 +52,7 @@ const conversations: Conversation[] = [
     online: true,
     activity: "Viewed your profile",
     activityIcon: "👀",
-    accent: "linear-gradient(135deg, #e33434, #7b1111)",
+    accent: "linear-gradient(135deg, #ef3b3b, #991b1b)",
   },
   {
     id: 2,
@@ -62,7 +68,7 @@ const conversations: Conversation[] = [
     online: false,
     activity: "Watched your highlights",
     activityIcon: "🎥",
-    accent: "linear-gradient(135deg, #2889ff, #5e3de6)",
+    accent: "linear-gradient(135deg, #2c9bff, #6649e8)",
   },
   {
     id: 3,
@@ -78,7 +84,7 @@ const conversations: Conversation[] = [
     online: true,
     activity: "Saved your profile",
     activityIcon: "⭐",
-    accent: "linear-gradient(135deg, #d99122, #8d4f0b)",
+    accent: "linear-gradient(135deg, #f3a11b, #a65d09)",
   },
   {
     id: 4,
@@ -94,7 +100,7 @@ const conversations: Conversation[] = [
     online: true,
     activity: "Profile score increased",
     activityIcon: "📈",
-    accent: "linear-gradient(135deg, #26a8ff, #8355f5)",
+    accent: "linear-gradient(135deg, #2aa8ff, #8754f5)",
   },
 ];
 
@@ -124,7 +130,7 @@ const initialMessages: Record<number, ChatMessage[]> = {
     {
       id: 1,
       sender: "contact",
-      text: "Thank you for sending your latest match footage. Your movement and positioning looked very interesting.",
+      text: "Thank you for sending your latest match footage. Your movement and positioning looked interesting.",
       time: "Yesterday",
     },
     {
@@ -164,7 +170,8 @@ const filters: { label: string; value: FilterType }[] = [
 export default function MessagesPage() {
   const [selectedId, setSelectedId] = useState(1);
   const [search, setSearch] = useState("");
-  const [activeFilter, setActiveFilter] = useState<FilterType>("all");
+  const [activeFilter, setActiveFilter] =
+    useState<FilterType>("all");
   const [message, setMessage] = useState("");
   const [messages, setMessages] =
     useState<Record<number, ChatMessage[]>>(initialMessages);
@@ -172,18 +179,22 @@ export default function MessagesPage() {
   const messageAreaRef = useRef<HTMLDivElement | null>(null);
 
   const selectedConversation =
-    conversations.find((conversation) => conversation.id === selectedId) ??
-    conversations[0];
+    conversations.find(
+      (conversation) => conversation.id === selectedId
+    ) ?? conversations[0];
 
   const filteredConversations = useMemo(() => {
     return conversations.filter((conversation) => {
+      const searchText = search.toLowerCase();
+
       const matchesSearch =
-        conversation.name.toLowerCase().includes(search.toLowerCase()) ||
-        conversation.role.toLowerCase().includes(search.toLowerCase());
+        conversation.name.toLowerCase().includes(searchText) ||
+        conversation.role.toLowerCase().includes(searchText);
 
       const matchesFilter =
         activeFilter === "all" ||
-        (activeFilter === "unread" && conversation.unread > 0) ||
+        (activeFilter === "unread" &&
+          conversation.unread > 0) ||
         conversation.type === activeFilter;
 
       return matchesSearch && matchesFilter;
@@ -193,16 +204,16 @@ export default function MessagesPage() {
   useEffect(() => {
     const messageArea = messageAreaRef.current;
 
-    if (messageArea) {
-      messageArea.scrollTo({
-        top: messageArea.scrollHeight,
-        behavior: "smooth",
-      });
-    }
+    if (!messageArea) return;
+
+    messageArea.scrollTo({
+      top: messageArea.scrollHeight,
+      behavior: "smooth",
+    });
   }, [messages, selectedId]);
 
-  function sendMessage(event?: FormEvent) {
-    event?.preventDefault();
+  function sendMessage(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
 
     const cleanMessage = message.trim();
 
@@ -248,10 +259,15 @@ export default function MessagesPage() {
           <Link href="/dashboard/international">
             International career
           </Link>
-          <Link href="/dashboard/messages" className="active">
+
+          <Link
+            href="/dashboard/messages"
+            className="active"
+          >
             Messages
             <span className="nav-badge">3</span>
           </Link>
+
           <Link href="/dashboard/settings">Settings</Link>
           <Link href="/login">Log out</Link>
         </nav>
@@ -263,8 +279,8 @@ export default function MessagesPage() {
             <p className="eyebrow">PLAYER MESSAGES</p>
             <h1>Your football network</h1>
             <p className="subtitle">
-              Connect securely with verified clubs, scouts, agents and
-              football professionals.
+              Connect securely with verified clubs, scouts,
+              agents and football professionals.
             </p>
           </div>
 
@@ -292,12 +308,15 @@ export default function MessagesPage() {
 
             <div className="search-wrapper">
               <span>⌕</span>
+
               <input
                 className="search-input"
                 type="text"
                 placeholder="Search conversations..."
                 value={search}
-                onChange={(event) => setSearch(event.target.value)}
+                onChange={(event) =>
+                  setSearch(event.target.value)
+                }
               />
             </div>
 
@@ -311,7 +330,9 @@ export default function MessagesPage() {
                       ? "selected-filter"
                       : ""
                   }
-                  onClick={() => setActiveFilter(filter.value)}
+                  onClick={() =>
+                    setActiveFilter(filter.value)
+                  }
                 >
                   {filter.label}
                 </button>
@@ -326,58 +347,72 @@ export default function MessagesPage() {
                   <p>Try another search or filter.</p>
                 </div>
               ) : (
-                filteredConversations.map((conversation) => (
-                  <button
-                    key={conversation.id}
-                    type="button"
-                    className={
-                      selectedId === conversation.id
-                        ? "conversation active-conversation"
-                        : "conversation"
-                    }
-                    onClick={() => setSelectedId(conversation.id)}
-                  >
-                    <span
-                      className="avatar"
-                      style={{ background: conversation.accent }}
+                filteredConversations.map(
+                  (conversation) => (
+                    <button
+                      key={conversation.id}
+                      type="button"
+                      className={
+                        selectedId === conversation.id
+                          ? "conversation active-conversation"
+                          : "conversation"
+                      }
+                      onClick={() =>
+                        setSelectedId(conversation.id)
+                      }
                     >
-                      {conversation.initials}
+                      <span
+                        className="avatar"
+                        style={{
+                          background: conversation.accent,
+                        }}
+                      >
+                        {conversation.initials}
 
-                      {conversation.online && (
-                        <span className="avatar-online" />
+                        {conversation.online && (
+                          <span className="avatar-online" />
+                        )}
+                      </span>
+
+                      <span className="conversation-copy">
+                        <span className="conversation-topline">
+                          <strong>
+                            {conversation.name}
+
+                            {conversation.verified && (
+                              <span className="verified">
+                                ✓
+                              </span>
+                            )}
+                          </strong>
+
+                          <small>{conversation.time}</small>
+                        </span>
+
+                        <span className="role">
+                          {conversation.role}
+                        </span>
+
+                        <span className="activity-line">
+                          <span>
+                            {conversation.activityIcon}
+                          </span>
+                          {conversation.activity}
+                        </span>
+
+                        <span className="conversation-preview">
+                          {conversation.lastMessage}
+                        </span>
+                      </span>
+
+                      {conversation.unread > 0 && (
+                        <span className="unread-badge">
+                          {conversation.unread}
+                        </span>
                       )}
-                    </span>
-
-                    <span className="conversation-copy">
-                      <span className="conversation-topline">
-                        <strong>
-                          {conversation.name}
-                          {conversation.verified && (
-                            <span className="verified">✓</span>
-                          )}
-                        </strong>
-                        <small>{conversation.time}</small>
-                      </span>
-
-                      <span className="role">{conversation.role}</span>
-
-                      <span className="activity-line">
-                        <span>{conversation.activityIcon}</span>
-                        {conversation.activity}
-                      </span>
-
-                      <span className="conversation-preview">
-                        {conversation.lastMessage}
-                      </span>
-                    </span>
-
-                    {conversation.unread > 0 && (
-                      <span className="unread-badge">
-                        {conversation.unread}
-                      </span>
-                    )}
-                  </button>
-                ))
+                    </button>
+                  )
+                )
               )}
             </div>
           </section>
@@ -388,7 +423,8 @@ export default function MessagesPage() {
                 <span
                   className="avatar large-avatar"
                   style={{
-                    background: selectedConversation.accent,
+                    background:
+                      selectedConversation.accent,
                   }}
                 >
                   {selectedConversation.initials}
@@ -401,6 +437,7 @@ export default function MessagesPage() {
                 <div>
                   <h2>
                     {selectedConversation.name}
+
                     {selectedConversation.verified && (
                       <span className="verified">✓</span>
                     )}
@@ -414,17 +451,23 @@ export default function MessagesPage() {
                           : "offline-dot"
                       }
                     />
+
                     {selectedConversation.online
                       ? "Active now"
-                      : "Last seen yesterday"}{" "}
-                    · {selectedConversation.role}
+                      : "Last seen yesterday"}
+
+                    {" · "}
+                    {selectedConversation.role}
                   </p>
                 </div>
               </div>
 
               <div className="chat-actions">
                 <button type="button">View profile</button>
-                <button type="button" aria-label="More options">
+                <button
+                  type="button"
+                  aria-label="More options"
+                >
                   •••
                 </button>
               </div>
@@ -436,64 +479,76 @@ export default function MessagesPage() {
               </span>
 
               <div>
-                <strong>{selectedConversation.activity}</strong>
+                <strong>
+                  {selectedConversation.activity}
+                </strong>
                 <p>
-                  Recent football activity connected to your profile.
+                  Recent football activity connected to your
+                  profile.
                 </p>
               </div>
             </div>
 
-            <div className="message-area" ref={messageAreaRef}>
+            <div
+              className="message-area"
+              ref={messageAreaRef}
+            >
               <div className="date-divider">
                 <span>Today</span>
               </div>
 
-              {(messages[selectedId] ?? []).map((chatMessage) => (
-                <div
-                  key={chatMessage.id}
-                  className={
-                    chatMessage.sender === "player"
-                      ? "message-row player-row"
-                      : "message-row"
-                  }
-                >
-                  {chatMessage.sender === "contact" && (
-                    <span
-                      className="message-avatar"
-                      style={{
-                        background: selectedConversation.accent,
-                      }}
-                    >
-                      {selectedConversation.initials}
-                    </span>
-                  )}
+              {(messages[selectedId] ?? []).map(
+                (chatMessage) => (
+                  <div
+                    key={chatMessage.id}
+                    className={
+                      chatMessage.sender === "player"
+                        ? "message-row player-row"
+                        : "message-row"
+                    }
+                  >
+                    {chatMessage.sender === "contact" && (
+                      <span
+                        className="message-avatar"
+                        style={{
+                          background:
+                            selectedConversation.accent,
+                        }}
+                      >
+                        {selectedConversation.initials}
+                      </span>
+                    )}
 
-                  <div>
-                    <div
-                      className={
-                        chatMessage.sender === "player"
-                          ? "message-bubble player-message"
-                          : "message-bubble contact-message"
-                      }
-                    >
-                      <p>{chatMessage.text}</p>
-                      <span>{chatMessage.time}</span>
+                    <div>
+                      <div
+                        className={
+                          chatMessage.sender === "player"
+                            ? "message-bubble player-message"
+                            : "message-bubble contact-message"
+                        }
+                      >
+                        <p>{chatMessage.text}</p>
+                        <span>{chatMessage.time}</span>
+                      </div>
+
+                      {chatMessage.sender === "player" &&
+                        chatMessage.seen && (
+                          <p className="seen-status">
+                            Seen
+                          </p>
+                        )}
                     </div>
-
-                    {chatMessage.sender === "player" &&
-                      chatMessage.seen && (
-                        <p className="seen-status">Seen</p>
-                      )}
                   </div>
-                </div>
-              ))}
+                )
+              )}
 
               {selectedConversation.online && (
                 <div className="typing-row">
                   <span
                     className="message-avatar"
                     style={{
-                      background: selectedConversation.accent,
+                      background:
+                        selectedConversation.accent,
                     }}
                   >
                     {selectedConversation.initials}
@@ -508,7 +563,10 @@ export default function MessagesPage() {
               )}
             </div>
 
-            <form className="composer" onSubmit={sendMessage}>
+            <form
+              className="composer"
+              onSubmit={sendMessage}
+            >
               <button
                 type="button"
                 className="icon-button"
@@ -529,10 +587,15 @@ export default function MessagesPage() {
                 type="text"
                 placeholder="Write a message..."
                 value={message}
-                onChange={(event) => setMessage(event.target.value)}
+                onChange={(event) =>
+                  setMessage(event.target.value)
+                }
               />
 
-              <button type="submit" className="send-button">
+              <button
+                type="submit"
+                className="send-button"
+              >
                 Send
               </button>
             </form>
@@ -541,7 +604,9 @@ export default function MessagesPage() {
           <aside className="contact-panel">
             <span
               className="avatar contact-avatar"
-              style={{ background: selectedConversation.accent }}
+              style={{
+                background: selectedConversation.accent,
+              }}
             >
               {selectedConversation.initials}
 
@@ -552,6 +617,7 @@ export default function MessagesPage() {
 
             <h2>
               {selectedConversation.name}
+
               {selectedConversation.verified && (
                 <span className="verified">✓</span>
               )}
@@ -569,7 +635,9 @@ export default function MessagesPage() {
             <div className="contact-info">
               <div>
                 <span>Location</span>
-                <strong>{selectedConversation.location}</strong>
+                <strong>
+                  {selectedConversation.location}
+                </strong>
               </div>
 
               <div>
@@ -588,7 +656,10 @@ export default function MessagesPage() {
               </div>
             </div>
 
-            <button type="button" className="profile-button">
+            <button
+              type="button"
+              className="profile-button"
+            >
               View profile
             </button>
 
@@ -616,13 +687,21 @@ export default function MessagesPage() {
               </div>
 
               <div className="shared-grid">
-                <button type="button" className="media-card">
-                  <span className="media-preview video-preview">▶</span>
+                <button
+                  type="button"
+                  className="media-card"
+                >
+                  <span className="media-preview video-preview">
+                    ▶
+                  </span>
                   <strong>Best Highlights</strong>
                   <small>Video · 04:28</small>
                 </button>
 
-                <button type="button" className="media-card">
+                <button
+                  type="button"
+                  className="media-card"
+                >
                   <span className="media-preview report-preview">
                     📄
                   </span>
@@ -633,8 +712,14 @@ export default function MessagesPage() {
             </div>
 
             <div className="safety-actions">
-              <button type="button">Report contact</button>
-              <button type="button" className="danger-button">
+              <button type="button">
+                Report contact
+              </button>
+
+              <button
+                type="button"
+                className="danger-button"
+              >
                 Block contact
               </button>
             </div>
@@ -695,8 +780,13 @@ export default function MessagesPage() {
           height: 34px;
           place-items: center;
           border-radius: 10px;
-          background: linear-gradient(135deg, #2ba8ff, #8854f7);
-          box-shadow: 0 8px 28px rgba(74, 111, 255, 0.35);
+          background: linear-gradient(
+            135deg,
+            #2ba8ff,
+            #8854f7
+          );
+          box-shadow: 0 8px 28px
+            rgba(74, 111, 255, 0.35);
         }
 
         .navigation {
@@ -791,14 +881,16 @@ export default function MessagesPage() {
 
         .messages-layout {
           display: grid;
-          grid-template-columns: 330px minmax(420px, 1fr) 300px;
+          grid-template-columns:
+            330px minmax(420px, 1fr) 300px;
           height: calc(100vh - 170px);
           min-height: 650px;
           overflow: hidden;
           border: 1px solid #292d48;
           border-radius: 18px;
           background: #101426;
-          box-shadow: 0 24px 80px rgba(0, 0, 0, 0.24);
+          box-shadow: 0 24px 80px
+            rgba(0, 0, 0, 0.24);
         }
 
         .conversation-panel,
@@ -809,6 +901,7 @@ export default function MessagesPage() {
 
         .conversation-panel {
           overflow-y: auto;
+          overflow-x: hidden;
           border-right: 1px solid #292d48;
           background: #101426;
         }
@@ -833,8 +926,13 @@ export default function MessagesPage() {
           color: #ffffff;
           border: none;
           border-radius: 10px;
-          background: linear-gradient(135deg, #27abff, #8654f4);
-          box-shadow: 0 8px 20px rgba(67, 109, 255, 0.25);
+          background: linear-gradient(
+            135deg,
+            #27abff,
+            #8654f4
+          );
+          box-shadow: 0 8px 20px
+            rgba(67, 109, 255, 0.25);
           font-size: 22px;
           cursor: pointer;
         }
@@ -868,18 +966,20 @@ export default function MessagesPage() {
 
         .filter-tabs {
           display: flex;
+          flex-wrap: wrap;
           gap: 6px;
           padding: 0 24px 18px;
-          overflow-x: auto;
+          overflow: hidden;
         }
 
         .filter-tabs button {
-          padding: 8px 11px;
+          flex: 0 0 auto;
+          padding: 7px 10px;
           color: #8f9aba;
           border: 1px solid transparent;
           border-radius: 8px;
           background: transparent;
-          font-size: 12px;
+          font-size: 11px;
           cursor: pointer;
           transition: 0.2s ease;
         }
@@ -904,7 +1004,8 @@ export default function MessagesPage() {
           color: #ffffff;
           text-align: left;
           border: none;
-          border-top: 1px solid rgba(42, 46, 72, 0.65);
+          border-top: 1px solid
+            rgba(42, 46, 72, 0.65);
           background: transparent;
           cursor: pointer;
           transition: 0.2s ease;
@@ -934,7 +1035,8 @@ export default function MessagesPage() {
           place-items: center;
           border-radius: 13px;
           font-weight: 800;
-          box-shadow: 0 7px 18px rgba(0, 0, 0, 0.22);
+          box-shadow: 0 7px 18px
+            rgba(0, 0, 0, 0.22);
         }
 
         .avatar-online {
@@ -1134,14 +1236,14 @@ export default function MessagesPage() {
           gap: 12px;
           margin: 16px 24px 0;
           padding: 13px 15px;
-          border: 1px solid rgba(78, 142, 255, 0.28);
+          border: 1px solid
+            rgba(78, 142, 255, 0.28);
           border-radius: 12px;
-          background:
-            linear-gradient(
-              90deg,
-              rgba(45, 106, 255, 0.12),
-              rgba(104, 72, 255, 0.07)
-            );
+          background: linear-gradient(
+            90deg,
+            rgba(45, 106, 255, 0.12),
+            rgba(104, 72, 255, 0.07)
+          );
         }
 
         .activity-icon {
@@ -1211,7 +1313,8 @@ export default function MessagesPage() {
           max-width: 520px;
           padding: 13px 15px 9px;
           border-radius: 15px;
-          box-shadow: 0 9px 25px rgba(0, 0, 0, 0.13);
+          box-shadow: 0 9px 25px
+            rgba(0, 0, 0, 0.13);
         }
 
         .contact-message {
@@ -1222,7 +1325,11 @@ export default function MessagesPage() {
 
         .player-message {
           border-bottom-right-radius: 5px;
-          background: linear-gradient(135deg, #248ff0, #7252e9);
+          background: linear-gradient(
+            135deg,
+            #248ff0,
+            #7252e9
+          );
         }
 
         .message-bubble p {
@@ -1261,7 +1368,8 @@ export default function MessagesPage() {
           height: 6px;
           border-radius: 50%;
           background: #8090ba;
-          animation: typing 1.2s infinite ease-in-out;
+          animation: typing 1.2s infinite
+            ease-in-out;
         }
 
         .typing-bubble span:nth-child(2) {
@@ -1310,9 +1418,14 @@ export default function MessagesPage() {
         .send-button {
           padding: 0 22px;
           color: #ffffff;
-          background: linear-gradient(135deg, #25a8ff, #8454f4);
+          background: linear-gradient(
+            135deg,
+            #25a8ff,
+            #8454f4
+          );
           font-weight: 800;
-          box-shadow: 0 8px 20px rgba(72, 105, 255, 0.22);
+          box-shadow: 0 8px 20px
+            rgba(72, 105, 255, 0.22);
         }
 
         .contact-panel {
@@ -1344,7 +1457,8 @@ export default function MessagesPage() {
           margin-bottom: 20px;
           padding: 8px 10px;
           color: #a9d7ff;
-          border: 1px solid rgba(54, 147, 255, 0.25);
+          border: 1px solid
+            rgba(54, 147, 255, 0.25);
           border-radius: 20px;
           background: rgba(49, 141, 255, 0.08);
           font-size: 10px;
@@ -1396,7 +1510,11 @@ export default function MessagesPage() {
           color: #ffffff;
           border: none;
           border-radius: 10px;
-          background: linear-gradient(135deg, #269fff, #8053ef);
+          background: linear-gradient(
+            135deg,
+            #269fff,
+            #8053ef
+          );
           font-weight: 800;
           cursor: pointer;
         }
@@ -1484,11 +1602,19 @@ export default function MessagesPage() {
               rgba(12, 16, 34, 0.25),
               rgba(12, 16, 34, 0.75)
             ),
-            linear-gradient(135deg, #265b9b, #2d204f);
+            linear-gradient(
+              135deg,
+              #265b9b,
+              #2d204f
+            );
         }
 
         .report-preview {
-          background: linear-gradient(135deg, #233154, #13182a);
+          background: linear-gradient(
+            135deg,
+            #233154,
+            #13182a
+          );
         }
 
         .media-card strong,
@@ -1533,11 +1659,13 @@ export default function MessagesPage() {
         @keyframes pulse {
           0%,
           100% {
-            box-shadow: 0 0 0 0 rgba(55, 214, 141, 0.35);
+            box-shadow: 0 0 0 0
+              rgba(55, 214, 141, 0.35);
           }
 
           50% {
-            box-shadow: 0 0 0 5px rgba(55, 214, 141, 0);
+            box-shadow: 0 0 0 5px
+              rgba(55, 214, 141, 0);
           }
         }
 
