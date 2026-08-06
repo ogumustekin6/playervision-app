@@ -3,242 +3,520 @@
 import Link from "next/link";
 import {
   FormEvent,
+  useCallback,
   useEffect,
   useMemo,
   useRef,
   useState,
 } from "react";
+import type { User } from "@supabase/supabase-js";
+import { supabase } from "../../../lib/supabase";
 
-type ConversationType = "club" | "scout" | "agent" | "support";
-type FilterType = "all" | "unread" | ConversationType;
+type FilterType = "all" | "unread";
 
-type Conversation = {
-  id: number;
-  name: string;
-  role: string;
-  type: ConversationType;
+type ConversationRow = {
+  id: string;
+  title: string | null;
+  type: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+type MembershipRow = {
+  conversation_id: string;
+  conversations: ConversationRow | ConversationRow[] | null;
+};
+
+type MessageRow = {
+  id: string;
+  conversation_id: string;
+  sender_id: string;
+  message: string;
+  created_at: string;
+  is_read: boolean;
+};
+
+type ConversationView = {
+  id: string;
+  title: string;
+  type: string;
   initials: string;
-  location: string;
   lastMessage: string;
-  time: string;
+  updatedAt: string;
   unread: number;
-  verified: boolean;
-  online: boolean;
-  activity: string;
-  activityIcon: string;
-  accent: string;
 };
 
-type ChatMessage = {
-  id: number;
-  sender: "player" | "contact";
-  text: string;
-  time: string;
-  seen?: boolean;
-};
+function getInitials(title: string) {
+  return title
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => word.charAt(0).toUpperCase())
+    .join("");
+}
 
-const conversations: Conversation[] = [
-  {
-    id: 1,
-    name: "Feyenoord Academy",
-    role: "Verified academy",
-    type: "club",
-    initials: "FA",
-    location: "Rotterdam, Netherlands",
-    lastMessage: "We would like to discuss your profile.",
-    time: "10:45",
-    unread: 2,
-    verified: true,
-    online: true,
-    activity: "Viewed your profile",
-    activityIcon: "👀",
-    accent: "linear-gradient(135deg, #ef3b3b, #991b1b)",
-  },
-  {
-    id: 2,
-    name: "David Williams",
-    role: "UEFA scout",
-    type: "scout",
-    initials: "DW",
-    location: "London, United Kingdom",
-    lastMessage: "Thank you for sending your match footage.",
-    time: "Yesterday",
-    unread: 0,
-    verified: true,
-    online: false,
-    activity: "Watched your highlights",
-    activityIcon: "🎥",
-    accent: "linear-gradient(135deg, #2c9bff, #6649e8)",
-  },
-  {
-    id: 3,
-    name: "Elite Football Agency",
-    role: "Verified agent",
-    type: "agent",
-    initials: "EF",
-    location: "Amsterdam, Netherlands",
-    lastMessage: "We may have an opportunity for you.",
-    time: "Monday",
-    unread: 1,
-    verified: true,
-    online: true,
-    activity: "Saved your profile",
-    activityIcon: "⭐",
-    accent: "linear-gradient(135deg, #f3a11b, #a65d09)",
-  },
-  {
-    id: 4,
-    name: "PlayerVision Support",
-    role: "Support team",
-    type: "support",
-    initials: "PV",
-    location: "PlayerVision",
-    lastMessage: "Welcome to PlayerVision.",
-    time: "3 days",
-    unread: 0,
-    verified: false,
-    online: true,
-    activity: "Profile score increased",
-    activityIcon: "📈",
-    accent: "linear-gradient(135deg, #2aa8ff, #8754f5)",
-  },
-];
+function formatConversationTime(dateValue: string) {
+  const date = new Date(dateValue);
+  const now = new Date();
 
-const initialMessages: Record<number, ChatMessage[]> = {
-  1: [
-    {
-      id: 1,
-      sender: "contact",
-      text: "Hello Ozcan, we viewed your PlayerVision profile and watched your highlights.",
-      time: "10:38",
-    },
-    {
-      id: 2,
-      sender: "contact",
-      text: "We would like to receive more information about your current club and availability.",
-      time: "10:39",
-    },
-    {
-      id: 3,
-      sender: "player",
-      text: "Thank you for your interest. I would be happy to provide more information.",
-      time: "10:42",
-      seen: true,
-    },
-  ],
-  2: [
-    {
-      id: 1,
-      sender: "contact",
-      text: "Thank you for sending your latest match footage. Your movement and positioning looked interesting.",
-      time: "Yesterday",
-    },
-    {
-      id: 2,
-      sender: "player",
-      text: "Thank you. I can also send the full match recording.",
-      time: "Yesterday",
-      seen: true,
-    },
-  ],
-  3: [
-    {
-      id: 1,
-      sender: "contact",
-      text: "We may have an interesting opportunity for you. Are you currently represented by an agent?",
-      time: "Monday",
-    },
-  ],
-  4: [
-    {
-      id: 1,
-      sender: "contact",
-      text: "Welcome to PlayerVision. Complete your profile to become more visible to verified clubs and scouts.",
-      time: "3 days ago",
-    },
-  ],
-};
+  const sameDay =
+    date.getDate() === now.getDate() &&
+    date.getMonth() === now.getMonth() &&
+    date.getFullYear() === now.getFullYear();
 
-const filters: { label: string; value: FilterType }[] = [
-  { label: "All", value: "all" },
-  { label: "Unread", value: "unread" },
-  { label: "Clubs", value: "club" },
-  { label: "Scouts", value: "scout" },
-  { label: "Agents", value: "agent" },
-];
+  if (sameDay) {
+    return date.toLocaleTimeString([], {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  }
+
+  const difference = now.getTime() - date.getTime();
+  const days = Math.floor(difference / 86_400_000);
+
+  if (days === 1) return "Yesterday";
+  if (days < 7) {
+    return date.toLocaleDateString([], { weekday: "short" });
+  }
+
+  return date.toLocaleDateString([], {
+    day: "2-digit",
+    month: "2-digit",
+  });
+}
+
+function formatMessageTime(dateValue: string) {
+  return new Date(dateValue).toLocaleTimeString([], {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function getConversationFromMembership(
+  membership: MembershipRow
+): ConversationRow | null {
+  if (!membership.conversations) return null;
+
+  if (Array.isArray(membership.conversations)) {
+    return membership.conversations[0] ?? null;
+  }
+
+  return membership.conversations;
+}
 
 export default function MessagesPage() {
-  const [selectedId, setSelectedId] = useState(1);
+  const [user, setUser] = useState<User | null>(null);
+  const [conversations, setConversations] = useState<
+    ConversationView[]
+  >([]);
+  const [selectedConversationId, setSelectedConversationId] =
+    useState<string | null>(null);
+  const [messages, setMessages] = useState<MessageRow[]>([]);
+  const [messageText, setMessageText] = useState("");
   const [search, setSearch] = useState("");
   const [activeFilter, setActiveFilter] =
     useState<FilterType>("all");
-  const [message, setMessage] = useState("");
-  const [messages, setMessages] =
-    useState<Record<number, ChatMessage[]>>(initialMessages);
+
+  const [loadingAccount, setLoadingAccount] = useState(true);
+  const [loadingConversations, setLoadingConversations] =
+    useState(true);
+  const [loadingMessages, setLoadingMessages] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
 
   const messageAreaRef = useRef<HTMLDivElement | null>(null);
 
   const selectedConversation =
     conversations.find(
-      (conversation) => conversation.id === selectedId
-    ) ?? conversations[0];
+      (conversation) =>
+        conversation.id === selectedConversationId
+    ) ?? null;
 
   const filteredConversations = useMemo(() => {
-    return conversations.filter((conversation) => {
-      const searchText = search.toLowerCase();
+    const searchText = search.trim().toLowerCase();
 
+    return conversations.filter((conversation) => {
       const matchesSearch =
-        conversation.name.toLowerCase().includes(searchText) ||
-        conversation.role.toLowerCase().includes(searchText);
+        !searchText ||
+        conversation.title.toLowerCase().includes(searchText) ||
+        conversation.lastMessage
+          .toLowerCase()
+          .includes(searchText);
 
       const matchesFilter =
-        activeFilter === "all" ||
-        (activeFilter === "unread" &&
-          conversation.unread > 0) ||
-        conversation.type === activeFilter;
+        activeFilter === "all" || conversation.unread > 0;
 
       return matchesSearch && matchesFilter;
     });
-  }, [search, activeFilter]);
+  }, [activeFilter, conversations, search]);
+
+  const scrollToLatestMessage = useCallback(() => {
+    requestAnimationFrame(() => {
+      const messageArea = messageAreaRef.current;
+
+      if (!messageArea) return;
+
+      messageArea.scrollTo({
+        top: messageArea.scrollHeight,
+        behavior: "smooth",
+      });
+    });
+  }, []);
+
+  const loadMessages = useCallback(
+    async (conversationId: string) => {
+      setLoadingMessages(true);
+      setErrorMessage("");
+
+      const { data, error } = await supabase
+        .from("messages")
+        .select(
+          "id, conversation_id, sender_id, message, created_at, is_read"
+        )
+        .eq("conversation_id", conversationId)
+        .order("created_at", { ascending: true });
+
+      if (error) {
+        console.error("Unable to load messages:", error);
+        setErrorMessage(
+          "The messages could not be loaded. Please try again."
+        );
+        setMessages([]);
+        setLoadingMessages(false);
+        return;
+      }
+
+      setMessages((data ?? []) as MessageRow[]);
+      setLoadingMessages(false);
+      scrollToLatestMessage();
+    },
+    [scrollToLatestMessage]
+  );
+
+  const loadConversations = useCallback(
+    async (currentUser: User) => {
+      setLoadingConversations(true);
+      setErrorMessage("");
+
+      const { data: membershipData, error: membershipError } =
+        await supabase
+          .from("conversation_members")
+          .select(
+            `
+              conversation_id,
+              conversations (
+                id,
+                title,
+                type,
+                created_at,
+                updated_at
+              )
+            `
+          )
+          .eq("user_id", currentUser.id);
+
+      if (membershipError) {
+        console.error(
+          "Unable to load conversations:",
+          membershipError
+        );
+        setErrorMessage(
+          "Your conversations could not be loaded."
+        );
+        setConversations([]);
+        setLoadingConversations(false);
+        return;
+      }
+
+      const memberships =
+        (membershipData ?? []) as unknown as MembershipRow[];
+
+      const conversationRows = memberships
+        .map(getConversationFromMembership)
+        .filter(
+          (conversation): conversation is ConversationRow =>
+            conversation !== null
+        );
+
+      const conversationViews = await Promise.all(
+        conversationRows.map(async (conversation) => {
+          const { data: latestMessages } = await supabase
+            .from("messages")
+            .select(
+              "id, conversation_id, sender_id, message, created_at, is_read"
+            )
+            .eq("conversation_id", conversation.id)
+            .order("created_at", { ascending: false })
+            .limit(1);
+
+          const latestMessage =
+            (latestMessages?.[0] as MessageRow | undefined) ??
+            null;
+
+          const title =
+            conversation.title?.trim() ||
+            "Football conversation";
+
+          return {
+            id: conversation.id,
+            title,
+            type: conversation.type || "private",
+            initials: getInitials(title) || "PV",
+            lastMessage:
+              latestMessage?.message || "No messages yet",
+            updatedAt:
+              latestMessage?.created_at ||
+              conversation.updated_at ||
+              conversation.created_at,
+            unread:
+              latestMessage &&
+              latestMessage.sender_id !== currentUser.id &&
+              !latestMessage.is_read
+                ? 1
+                : 0,
+          };
+        })
+      );
+
+      conversationViews.sort(
+        (first, second) =>
+          new Date(second.updatedAt).getTime() -
+          new Date(first.updatedAt).getTime()
+      );
+
+      setConversations(conversationViews);
+
+      setSelectedConversationId((currentId) => {
+        const stillExists = conversationViews.some(
+          (conversation) => conversation.id === currentId
+        );
+
+        if (stillExists) return currentId;
+
+        return conversationViews[0]?.id ?? null;
+      });
+
+      setLoadingConversations(false);
+    },
+    []
+  );
 
   useEffect(() => {
-    const messageArea = messageAreaRef.current;
+    let mounted = true;
 
-    if (!messageArea) return;
+    async function loadAccount() {
+      const {
+        data: { user: currentUser },
+        error,
+      } = await supabase.auth.getUser();
 
-    messageArea.scrollTo({
-      top: messageArea.scrollHeight,
-      behavior: "smooth",
+      if (!mounted) return;
+
+      if (error) {
+        console.error("Unable to load account:", error);
+        setErrorMessage(
+          "Your account could not be verified. Please log in again."
+        );
+      }
+
+      setUser(currentUser ?? null);
+      setLoadingAccount(false);
+
+      if (currentUser) {
+        await loadConversations(currentUser);
+      } else {
+        setLoadingConversations(false);
+      }
+    }
+
+    loadAccount();
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      const nextUser = session?.user ?? null;
+
+      setUser(nextUser);
+
+      if (nextUser) {
+        loadConversations(nextUser);
+      } else {
+        setConversations([]);
+        setSelectedConversationId(null);
+        setMessages([]);
+      }
     });
-  }, [messages, selectedId]);
 
-  function sendMessage(event: FormEvent<HTMLFormElement>) {
+    return () => {
+      mounted = false;
+      subscription.unsubscribe();
+    };
+  }, [loadConversations]);
+
+  useEffect(() => {
+    if (!selectedConversationId) {
+      setMessages([]);
+      return;
+    }
+
+    loadMessages(selectedConversationId);
+
+    const channel = supabase
+      .channel(
+        `conversation-${selectedConversationId}-${Date.now()}`
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "messages",
+          filter: `conversation_id=eq.${selectedConversationId}`,
+        },
+        (payload) => {
+          const newMessage = payload.new as MessageRow;
+
+          setMessages((currentMessages) => {
+            const alreadyExists = currentMessages.some(
+              (message) => message.id === newMessage.id
+            );
+
+            if (alreadyExists) return currentMessages;
+
+            return [...currentMessages, newMessage];
+          });
+
+          setConversations((currentConversations) =>
+            currentConversations
+              .map((conversation) =>
+                conversation.id === newMessage.conversation_id
+                  ? {
+                      ...conversation,
+                      lastMessage: newMessage.message,
+                      updatedAt: newMessage.created_at,
+                      unread:
+                        newMessage.sender_id !== user?.id ? 1 : 0,
+                    }
+                  : conversation
+              )
+              .sort(
+                (first, second) =>
+                  new Date(second.updatedAt).getTime() -
+                  new Date(first.updatedAt).getTime()
+              )
+          );
+
+          scrollToLatestMessage();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [
+    loadMessages,
+    scrollToLatestMessage,
+    selectedConversationId,
+    user?.id,
+  ]);
+
+  useEffect(() => {
+    scrollToLatestMessage();
+  }, [messages, scrollToLatestMessage]);
+
+  async function sendMessage(
+    event: FormEvent<HTMLFormElement>
+  ) {
     event.preventDefault();
 
-    const cleanMessage = message.trim();
+    const cleanMessage = messageText.trim();
 
-    if (!cleanMessage) return;
+    if (
+      !cleanMessage ||
+      !selectedConversationId ||
+      !user ||
+      sending
+    ) {
+      return;
+    }
 
-    const newMessage: ChatMessage = {
-      id: Date.now(),
-      sender: "player",
-      text: cleanMessage,
-      time: new Date().toLocaleTimeString([], {
-        hour: "2-digit",
-        minute: "2-digit",
-      }),
-      seen: false,
-    };
+    setSending(true);
+    setErrorMessage("");
 
-    setMessages((currentMessages) => ({
-      ...currentMessages,
-      [selectedId]: [
-        ...(currentMessages[selectedId] ?? []),
-        newMessage,
-      ],
-    }));
+    const { data, error } = await supabase
+      .from("messages")
+      .insert({
+        conversation_id: selectedConversationId,
+        sender_id: user.id,
+        message: cleanMessage,
+        is_read: false,
+      })
+      .select(
+        "id, conversation_id, sender_id, message, created_at, is_read"
+      )
+      .single();
 
-    setMessage("");
+    if (error) {
+      console.error("Unable to send message:", error);
+      setErrorMessage(
+        "Your message could not be sent. Please try again."
+      );
+      setSending(false);
+      return;
+    }
+
+    const insertedMessage = data as MessageRow;
+
+    setMessages((currentMessages) => {
+      const alreadyExists = currentMessages.some(
+        (message) => message.id === insertedMessage.id
+      );
+
+      if (alreadyExists) return currentMessages;
+
+      return [...currentMessages, insertedMessage];
+    });
+
+    setConversations((currentConversations) =>
+      currentConversations
+        .map((conversation) =>
+          conversation.id === selectedConversationId
+            ? {
+                ...conversation,
+                lastMessage: insertedMessage.message,
+                updatedAt: insertedMessage.created_at,
+                unread: 0,
+              }
+            : conversation
+        )
+        .sort(
+          (first, second) =>
+            new Date(second.updatedAt).getTime() -
+            new Date(first.updatedAt).getTime()
+        )
+    );
+
+    setMessageText("");
+    setSending(false);
+    scrollToLatestMessage();
+  }
+
+  function selectConversation(conversationId: string) {
+    setSelectedConversationId(conversationId);
+
+    setConversations((currentConversations) =>
+      currentConversations.map((conversation) =>
+        conversation.id === conversationId
+          ? { ...conversation, unread: 0 }
+          : conversation
+      )
+    );
+  }
+
+  async function logOut() {
+    await supabase.auth.signOut();
+    window.location.href = "/login";
   }
 
   return (
@@ -259,17 +537,20 @@ export default function MessagesPage() {
           <Link href="/dashboard/international">
             International career
           </Link>
-
           <Link
             href="/dashboard/messages"
             className="active"
           >
             Messages
-            <span className="nav-badge">3</span>
           </Link>
-
           <Link href="/dashboard/settings">Settings</Link>
-          <Link href="/login">Log out</Link>
+          <button
+            type="button"
+            className="logout-link"
+            onClick={logOut}
+          >
+            Log out
+          </button>
         </nav>
       </aside>
 
@@ -289,115 +570,140 @@ export default function MessagesPage() {
           </Link>
         </header>
 
-        <div className="messages-layout">
-          <section className="conversation-panel">
-            <div className="conversation-header">
-              <div>
-                <p className="small-label">INBOX</p>
-                <h2>Messages</h2>
+        {errorMessage && (
+          <div className="error-banner">{errorMessage}</div>
+        )}
+
+        {loadingAccount ? (
+          <div className="page-state">
+            <span className="loader" />
+            <h2>Loading your account</h2>
+            <p>Please wait a moment.</p>
+          </div>
+        ) : !user ? (
+          <div className="page-state">
+            <div className="state-icon">🔒</div>
+            <h2>Please log in</h2>
+            <p>
+              You must be logged in to view your conversations.
+            </p>
+            <Link href="/login" className="primary-link">
+              Go to login
+            </Link>
+          </div>
+        ) : (
+          <div className="messages-layout">
+            <section className="conversation-panel">
+              <div className="conversation-header">
+                <div>
+                  <p className="small-label">INBOX</p>
+                  <h2>Messages</h2>
+                </div>
+
+                <button
+                  type="button"
+                  className="new-message-button"
+                  title="New conversations will start from a player, scout or club profile."
+                  aria-label="Start new conversation"
+                >
+                  +
+                </button>
               </div>
 
-              <button
-                type="button"
-                className="new-message-button"
-                aria-label="Create new message"
-              >
-                +
-              </button>
-            </div>
+              <div className="search-wrapper">
+                <span>⌕</span>
+                <input
+                  type="search"
+                  className="search-input"
+                  placeholder="Search conversations..."
+                  value={search}
+                  onChange={(event) =>
+                    setSearch(event.target.value)
+                  }
+                />
+              </div>
 
-            <div className="search-wrapper">
-              <span>⌕</span>
-
-              <input
-                className="search-input"
-                type="text"
-                placeholder="Search conversations..."
-                value={search}
-                onChange={(event) =>
-                  setSearch(event.target.value)
-                }
-              />
-            </div>
-
-            <div className="filter-tabs">
-              {filters.map((filter) => (
+              <div className="filter-tabs">
                 <button
-                  key={filter.value}
                   type="button"
                   className={
-                    activeFilter === filter.value
+                    activeFilter === "all"
                       ? "selected-filter"
                       : ""
                   }
-                  onClick={() =>
-                    setActiveFilter(filter.value)
-                  }
+                  onClick={() => setActiveFilter("all")}
                 >
-                  {filter.label}
+                  All
                 </button>
-              ))}
-            </div>
 
-            <div className="conversation-list">
-              {filteredConversations.length === 0 ? (
-                <div className="empty-state">
-                  <span>💬</span>
-                  <strong>No conversations found</strong>
-                  <p>Try another search or filter.</p>
-                </div>
-              ) : (
-                filteredConversations.map(
-                  (conversation) => (
+                <button
+                  type="button"
+                  className={
+                    activeFilter === "unread"
+                      ? "selected-filter"
+                      : ""
+                  }
+                  onClick={() => setActiveFilter("unread")}
+                >
+                  Unread
+                </button>
+              </div>
+
+              <div className="conversation-list">
+                {loadingConversations ? (
+                  <div className="panel-state">
+                    <span className="loader small-loader" />
+                    <p>Loading conversations...</p>
+                  </div>
+                ) : filteredConversations.length === 0 ? (
+                  <div className="empty-inbox">
+                    <div className="state-icon">💬</div>
+                    <strong>
+                      {conversations.length === 0
+                        ? "No conversations yet"
+                        : "No conversations found"}
+                    </strong>
+                    <p>
+                      {conversations.length === 0
+                        ? "When a club or scout contacts you, the conversation will appear here."
+                        : "Try another search or filter."}
+                    </p>
+                  </div>
+                ) : (
+                  filteredConversations.map((conversation) => (
                     <button
                       key={conversation.id}
                       type="button"
                       className={
-                        selectedId === conversation.id
+                        selectedConversationId ===
+                        conversation.id
                           ? "conversation active-conversation"
                           : "conversation"
                       }
                       onClick={() =>
-                        setSelectedId(conversation.id)
+                        selectConversation(conversation.id)
                       }
                     >
-                      <span
-                        className="avatar"
-                        style={{
-                          background: conversation.accent,
-                        }}
-                      >
+                      <span className="avatar">
                         {conversation.initials}
-
-                        {conversation.online && (
-                          <span className="avatar-online" />
-                        )}
                       </span>
 
                       <span className="conversation-copy">
                         <span className="conversation-topline">
                           <strong>
-                            {conversation.name}
-
-                            {conversation.verified && (
-                              <span className="verified">
-                                ✓
-                              </span>
-                            )}
+                            {conversation.title}
                           </strong>
-
-                          <small>{conversation.time}</small>
+                          <small>
+                            {formatConversationTime(
+                              conversation.updatedAt
+                            )}
+                          </small>
                         </span>
 
                         <span className="role">
-                          {conversation.role}
-                        </span>
-
-                        <span className="activity-line">
-                          <span>
-                            {conversation.activityIcon}
-                          </span>
-                          {conversation.activity}
+                          {conversation.type === "private"
+                            ? "Private conversation"
+                            : conversation.type}
                         </span>
 
                         <span className="conversation-preview">
@@ -411,320 +717,250 @@ export default function MessagesPage() {
                         </span>
                       )}
                     </button>
-                  )
-                )
-              )}
-            </div>
-          </section>
+                  ))
+                )}
+              </div>
+            </section>
 
-          <section className="chat-panel">
-            <div className="chat-header">
-              <div className="chat-person">
-                <span
-                  className="avatar large-avatar"
-                  style={{
-                    background:
-                      selectedConversation.accent,
-                  }}
-                >
-                  {selectedConversation.initials}
-
-                  {selectedConversation.online && (
-                    <span className="avatar-online large-dot" />
-                  )}
-                </span>
-
-                <div>
-                  <h2>
-                    {selectedConversation.name}
-
-                    {selectedConversation.verified && (
-                      <span className="verified">✓</span>
-                    )}
-                  </h2>
-
+            <section className="chat-panel">
+              {!selectedConversation ? (
+                <div className="empty-chat">
+                  <div className="empty-chat-illustration">
+                    ⚽
+                  </div>
+                  <h2>Select a conversation</h2>
                   <p>
-                    <span
-                      className={
-                        selectedConversation.online
-                          ? "online-dot"
-                          : "offline-dot"
+                    Choose a conversation from your inbox to
+                    view and send messages.
+                  </p>
+                </div>
+              ) : (
+                <>
+                  <div className="chat-header">
+                    <div className="chat-person">
+                      <span className="avatar large-avatar">
+                        {selectedConversation.initials}
+                      </span>
+
+                      <div>
+                        <h2>{selectedConversation.title}</h2>
+                        <p>
+                          <span className="online-dot" />
+                          Secure PlayerVision conversation
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="chat-actions">
+                      <button type="button">
+                        View profile
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="More options"
+                      >
+                        •••
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="security-banner">
+                    <span>✓</span>
+                    <div>
+                      <strong>Secure conversation</strong>
+                      <p>
+                        Only members of this conversation can
+                        read these messages.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div
+                    className="message-area"
+                    ref={messageAreaRef}
+                  >
+                    {loadingMessages ? (
+                      <div className="panel-state message-loader">
+                        <span className="loader small-loader" />
+                        <p>Loading messages...</p>
+                      </div>
+                    ) : messages.length === 0 ? (
+                      <div className="no-messages">
+                        <div className="state-icon">👋</div>
+                        <h3>Start the conversation</h3>
+                        <p>
+                          Send the first message in this
+                          conversation.
+                        </p>
+                      </div>
+                    ) : (
+                      <>
+                        <div className="date-divider">
+                          <span>Conversation</span>
+                        </div>
+
+                        {messages.map((chatMessage) => {
+                          const isOwnMessage =
+                            chatMessage.sender_id === user.id;
+
+                          return (
+                            <div
+                              key={chatMessage.id}
+                              className={
+                                isOwnMessage
+                                  ? "message-row player-row"
+                                  : "message-row"
+                              }
+                            >
+                              {!isOwnMessage && (
+                                <span className="message-avatar">
+                                  {selectedConversation.initials}
+                                </span>
+                              )}
+
+                              <div>
+                                <div
+                                  className={
+                                    isOwnMessage
+                                      ? "message-bubble player-message"
+                                      : "message-bubble contact-message"
+                                  }
+                                >
+                                  <p>{chatMessage.message}</p>
+                                  <span>
+                                    {formatMessageTime(
+                                      chatMessage.created_at
+                                    )}
+                                  </span>
+                                </div>
+
+                                {isOwnMessage && (
+                                  <p className="seen-status">
+                                    {chatMessage.is_read
+                                      ? "Seen"
+                                      : "Sent"}
+                                  </p>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </>
+                    )}
+                  </div>
+
+                  <form
+                    className="composer"
+                    onSubmit={sendMessage}
+                  >
+                    <button
+                      type="button"
+                      className="icon-button"
+                      aria-label="Add attachment"
+                      title="Attachments will be added later"
+                    >
+                      📎
+                    </button>
+
+                    <input
+                      type="text"
+                      placeholder="Write a message..."
+                      value={messageText}
+                      maxLength={2000}
+                      disabled={sending}
+                      onChange={(event) =>
+                        setMessageText(event.target.value)
                       }
                     />
 
-                    {selectedConversation.online
-                      ? "Active now"
-                      : "Last seen yesterday"}
-
-                    {" · "}
-                    {selectedConversation.role}
-                  </p>
-                </div>
-              </div>
-
-              <div className="chat-actions">
-                <button type="button">View profile</button>
-                <button
-                  type="button"
-                  aria-label="More options"
-                >
-                  •••
-                </button>
-              </div>
-            </div>
-
-            <div className="activity-banner">
-              <span className="activity-icon">
-                {selectedConversation.activityIcon}
-              </span>
-
-              <div>
-                <strong>
-                  {selectedConversation.activity}
-                </strong>
-                <p>
-                  Recent football activity connected to your
-                  profile.
-                </p>
-              </div>
-            </div>
-
-            <div
-              className="message-area"
-              ref={messageAreaRef}
-            >
-              <div className="date-divider">
-                <span>Today</span>
-              </div>
-
-              {(messages[selectedId] ?? []).map(
-                (chatMessage) => (
-                  <div
-                    key={chatMessage.id}
-                    className={
-                      chatMessage.sender === "player"
-                        ? "message-row player-row"
-                        : "message-row"
-                    }
-                  >
-                    {chatMessage.sender === "contact" && (
-                      <span
-                        className="message-avatar"
-                        style={{
-                          background:
-                            selectedConversation.accent,
-                        }}
-                      >
-                        {selectedConversation.initials}
-                      </span>
-                    )}
-
-                    <div>
-                      <div
-                        className={
-                          chatMessage.sender === "player"
-                            ? "message-bubble player-message"
-                            : "message-bubble contact-message"
-                        }
-                      >
-                        <p>{chatMessage.text}</p>
-                        <span>{chatMessage.time}</span>
-                      </div>
-
-                      {chatMessage.sender === "player" &&
-                        chatMessage.seen && (
-                          <p className="seen-status">
-                            Seen
-                          </p>
-                        )}
-                    </div>
-                  </div>
-                )
+                    <button
+                      type="submit"
+                      className="send-button"
+                      disabled={
+                        sending || !messageText.trim()
+                      }
+                    >
+                      {sending ? "Sending..." : "Send"}
+                    </button>
+                  </form>
+                </>
               )}
+            </section>
 
-              {selectedConversation.online && (
-                <div className="typing-row">
-                  <span
-                    className="message-avatar"
-                    style={{
-                      background:
-                        selectedConversation.accent,
-                    }}
-                  >
+            <aside className="contact-panel">
+              {selectedConversation ? (
+                <>
+                  <span className="avatar contact-avatar">
                     {selectedConversation.initials}
                   </span>
 
-                  <div className="typing-bubble">
-                    <span />
-                    <span />
-                    <span />
+                  <h2>{selectedConversation.title}</h2>
+
+                  <p className="contact-role">
+                    PlayerVision contact
+                  </p>
+
+                  <div className="verification-pill">
+                    <span>✓</span>
+                    Secure conversation
                   </div>
+
+                  <div className="contact-info">
+                    <div>
+                      <span>Conversation type</span>
+                      <strong>
+                        {selectedConversation.type}
+                      </strong>
+                    </div>
+
+                    <div>
+                      <span>Privacy</span>
+                      <strong className="green-text">
+                        Members only
+                      </strong>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    className="profile-button"
+                  >
+                    View profile
+                  </button>
+
+                  <div className="shared-section">
+                    <h3>Shared media</h3>
+
+                    <div className="empty-media">
+                      <span>📂</span>
+                      <p>No shared files yet.</p>
+                    </div>
+                  </div>
+
+                  <div className="safety-actions">
+                    <button type="button">
+                      Report contact
+                    </button>
+                    <button
+                      type="button"
+                      className="danger-button"
+                    >
+                      Block contact
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <div className="contact-empty">
+                  <span>👤</span>
+                  <p>
+                    Contact details will appear after selecting
+                    a conversation.
+                  </p>
                 </div>
               )}
-            </div>
-
-            <form
-              className="composer"
-              onSubmit={sendMessage}
-            >
-              <button
-                type="button"
-                className="icon-button"
-                aria-label="Add attachment"
-              >
-                📎
-              </button>
-
-              <button
-                type="button"
-                className="icon-button"
-                aria-label="Add video"
-              >
-                🎥
-              </button>
-
-              <input
-                type="text"
-                placeholder="Write a message..."
-                value={message}
-                onChange={(event) =>
-                  setMessage(event.target.value)
-                }
-              />
-
-              <button
-                type="submit"
-                className="send-button"
-              >
-                Send
-              </button>
-            </form>
-          </section>
-
-          <aside className="contact-panel">
-            <span
-              className="avatar contact-avatar"
-              style={{
-                background: selectedConversation.accent,
-              }}
-            >
-              {selectedConversation.initials}
-
-              {selectedConversation.online && (
-                <span className="avatar-online contact-dot" />
-              )}
-            </span>
-
-            <h2>
-              {selectedConversation.name}
-
-              {selectedConversation.verified && (
-                <span className="verified">✓</span>
-              )}
-            </h2>
-
-            <p className="contact-role">
-              {selectedConversation.role}
-            </p>
-
-            <div className="verification-pill">
-              <span>✓</span>
-              Verified football professional
-            </div>
-
-            <div className="contact-info">
-              <div>
-                <span>Location</span>
-                <strong>
-                  {selectedConversation.location}
-                </strong>
-              </div>
-
-              <div>
-                <span>Status</span>
-                <strong
-                  className={
-                    selectedConversation.online
-                      ? "green-text"
-                      : ""
-                  }
-                >
-                  {selectedConversation.online
-                    ? "Active now"
-                    : "Currently offline"}
-                </strong>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              className="profile-button"
-            >
-              View profile
-            </button>
-
-            <div className="profile-metrics">
-              <div>
-                <strong>92%</strong>
-                <span>Profile score</span>
-              </div>
-
-              <div>
-                <strong>12</strong>
-                <span>Profile views</span>
-              </div>
-
-              <div>
-                <strong>4</strong>
-                <span>Shared items</span>
-              </div>
-            </div>
-
-            <div className="shared-section">
-              <div className="section-heading">
-                <h3>Shared media</h3>
-                <span>View all</span>
-              </div>
-
-              <div className="shared-grid">
-                <button
-                  type="button"
-                  className="media-card"
-                >
-                  <span className="media-preview video-preview">
-                    ▶
-                  </span>
-                  <strong>Best Highlights</strong>
-                  <small>Video · 04:28</small>
-                </button>
-
-                <button
-                  type="button"
-                  className="media-card"
-                >
-                  <span className="media-preview report-preview">
-                    📄
-                  </span>
-                  <strong>Player profile</strong>
-                  <small>PDF document</small>
-                </button>
-              </div>
-            </div>
-
-            <div className="safety-actions">
-              <button type="button">
-                Report contact
-              </button>
-
-              <button
-                type="button"
-                className="danger-button"
-              >
-                Block contact
-              </button>
-            </div>
-          </aside>
-        </div>
+            </aside>
+          </div>
+        )}
       </section>
 
       <style jsx>{`
@@ -753,8 +989,7 @@ export default function MessagesPage() {
 
         .sidebar {
           position: fixed;
-          top: 0;
-          left: 0;
+          inset: 0 auto 0 0;
           z-index: 20;
           width: 220px;
           min-height: 100vh;
@@ -796,35 +1031,27 @@ export default function MessagesPage() {
           margin-top: 48px;
         }
 
-        .navigation a {
-          position: relative;
+        .navigation a,
+        .logout-link {
+          width: 100%;
           padding: 12px 14px;
           color: #aeb9d8;
+          border: 0;
           border-radius: 9px;
+          background: transparent;
+          font-family: inherit;
           font-size: 14px;
+          text-align: left;
           text-decoration: none;
+          cursor: pointer;
           transition: 0.2s ease;
         }
 
         .navigation a:hover,
-        .navigation .active {
+        .navigation .active,
+        .logout-link:hover {
           color: #ffffff;
           background: #1a1e36;
-        }
-
-        .nav-badge {
-          position: absolute;
-          top: 50%;
-          right: 12px;
-          display: grid;
-          width: 20px;
-          height: 20px;
-          place-items: center;
-          transform: translateY(-50%);
-          border-radius: 50%;
-          background: #318dff;
-          font-size: 10px;
-          font-weight: 800;
         }
 
         .content {
@@ -853,7 +1080,6 @@ export default function MessagesPage() {
         h1 {
           margin: 0;
           font-size: 34px;
-          line-height: 1.2;
         }
 
         .subtitle {
@@ -862,7 +1088,8 @@ export default function MessagesPage() {
           font-size: 15px;
         }
 
-        .back-button {
+        .back-button,
+        .primary-link {
           padding: 13px 18px;
           color: #ffffff;
           border: 1px solid #303653;
@@ -871,12 +1098,16 @@ export default function MessagesPage() {
           font-size: 13px;
           font-weight: 700;
           text-decoration: none;
-          transition: 0.2s ease;
         }
 
-        .back-button:hover {
-          border-color: #508cff;
-          transform: translateY(-1px);
+        .error-banner {
+          margin-bottom: 16px;
+          padding: 13px 16px;
+          color: #ffb5c0;
+          border: 1px solid rgba(255, 91, 116, 0.32);
+          border-radius: 11px;
+          background: rgba(255, 72, 100, 0.09);
+          font-size: 13px;
         }
 
         .messages-layout {
@@ -893,17 +1124,11 @@ export default function MessagesPage() {
             rgba(0, 0, 0, 0.24);
         }
 
-        .conversation-panel,
-        .chat-panel,
-        .contact-panel {
-          min-height: 0;
-        }
-
         .conversation-panel {
+          min-width: 0;
           overflow-y: auto;
           overflow-x: hidden;
           border-right: 1px solid #292d48;
-          background: #101426;
         }
 
         .conversation-header {
@@ -924,15 +1149,13 @@ export default function MessagesPage() {
           width: 38px;
           height: 38px;
           color: #ffffff;
-          border: none;
+          border: 0;
           border-radius: 10px;
           background: linear-gradient(
             135deg,
             #27abff,
             #8654f4
           );
-          box-shadow: 0 8px 20px
-            rgba(67, 109, 255, 0.25);
           font-size: 22px;
           cursor: pointer;
         }
@@ -960,39 +1183,26 @@ export default function MessagesPage() {
           background: #0b0e1b;
         }
 
-        .search-input:focus {
-          border-color: #4a87f8;
-        }
-
         .filter-tabs {
-          display: flex;
-          flex-wrap: wrap;
-          gap: 6px;
+          display: grid;
+          grid-template-columns: repeat(2, 1fr);
+          gap: 7px;
           padding: 0 24px 18px;
-          overflow: hidden;
         }
 
         .filter-tabs button {
-          flex: 0 0 auto;
-          padding: 7px 10px;
+          padding: 8px;
           color: #8f9aba;
           border: 1px solid transparent;
           border-radius: 8px;
           background: transparent;
-          font-size: 11px;
           cursor: pointer;
-          transition: 0.2s ease;
         }
 
-        .filter-tabs button:hover,
         .filter-tabs .selected-filter {
           color: #ffffff;
           border-color: #303653;
           background: #1a1e35;
-        }
-
-        .conversation-list {
-          padding-bottom: 20px;
         }
 
         .conversation {
@@ -1003,12 +1213,11 @@ export default function MessagesPage() {
           padding: 17px 20px;
           color: #ffffff;
           text-align: left;
-          border: none;
+          border: 0;
           border-top: 1px solid
             rgba(42, 46, 72, 0.65);
           background: transparent;
           cursor: pointer;
-          transition: 0.2s ease;
         }
 
         .conversation:hover {
@@ -1026,41 +1235,24 @@ export default function MessagesPage() {
           box-shadow: inset 3px 0 0 #3c8fff;
         }
 
-        .avatar {
-          position: relative;
+        .avatar,
+        .message-avatar {
           display: grid;
           flex: 0 0 auto;
+          place-items: center;
+          color: #ffffff;
+          background: linear-gradient(
+            135deg,
+            #2aa8ff,
+            #8754f5
+          );
+          font-weight: 800;
+        }
+
+        .avatar {
           width: 44px;
           height: 44px;
-          place-items: center;
           border-radius: 13px;
-          font-weight: 800;
-          box-shadow: 0 7px 18px
-            rgba(0, 0, 0, 0.22);
-        }
-
-        .avatar-online {
-          position: absolute;
-          right: -2px;
-          bottom: -2px;
-          width: 12px;
-          height: 12px;
-          border: 2px solid #101426;
-          border-radius: 50%;
-          background: #37d68d;
-          animation: pulse 2s infinite;
-        }
-
-        .large-dot {
-          width: 13px;
-          height: 13px;
-          border-color: #0d1121;
-        }
-
-        .contact-dot {
-          width: 15px;
-          height: 15px;
-          border-color: #111528;
         }
 
         .conversation-copy {
@@ -1075,7 +1267,6 @@ export default function MessagesPage() {
         }
 
         .conversation-topline strong {
-          max-width: 185px;
           overflow: hidden;
           font-size: 14px;
           text-overflow: ellipsis;
@@ -1087,37 +1278,17 @@ export default function MessagesPage() {
           font-size: 10px;
         }
 
-        .verified {
-          display: inline-grid;
-          width: 16px;
-          height: 16px;
-          margin-left: 5px;
-          place-items: center;
-          color: #ffffff;
-          border-radius: 50%;
-          background: #2a9cff;
-          font-size: 10px;
-          vertical-align: middle;
-        }
-
         .role {
           display: block;
           margin-top: 4px;
           color: #6fc2ff;
           font-size: 11px;
-        }
-
-        .activity-line {
-          display: flex;
-          gap: 5px;
-          margin-top: 8px;
-          color: #d1d7eb;
-          font-size: 11px;
+          text-transform: capitalize;
         }
 
         .conversation-preview {
           display: block;
-          margin-top: 6px;
+          margin-top: 7px;
           overflow: hidden;
           color: #8e99b8;
           font-size: 11px;
@@ -1128,7 +1299,7 @@ export default function MessagesPage() {
         .unread-badge {
           position: absolute;
           right: 18px;
-          bottom: 15px;
+          bottom: 14px;
           display: grid;
           width: 21px;
           height: 21px;
@@ -1139,30 +1310,8 @@ export default function MessagesPage() {
           font-weight: 800;
         }
 
-        .empty-state {
-          display: grid;
-          padding: 52px 24px;
-          place-items: center;
-          color: #8e99b8;
-          text-align: center;
-        }
-
-        .empty-state span {
-          margin-bottom: 12px;
-          font-size: 26px;
-        }
-
-        .empty-state strong {
-          color: #ffffff;
-          font-size: 13px;
-        }
-
-        .empty-state p {
-          margin: 6px 0 0;
-          font-size: 11px;
-        }
-
         .chat-panel {
+          min-width: 0;
           display: flex;
           flex-direction: column;
           background: #0d1121;
@@ -1193,21 +1342,13 @@ export default function MessagesPage() {
           font-size: 12px;
         }
 
-        .online-dot,
-        .offline-dot {
+        .online-dot {
           display: inline-block;
           width: 7px;
           height: 7px;
           margin-right: 5px;
           border-radius: 50%;
-        }
-
-        .online-dot {
           background: #35d287;
-        }
-
-        .offline-dot {
-          background: #6e7896;
         }
 
         .chat-actions {
@@ -1222,15 +1363,9 @@ export default function MessagesPage() {
           border-radius: 9px;
           background: #15192c;
           cursor: pointer;
-          transition: 0.2s ease;
         }
 
-        .chat-actions button:hover {
-          color: #ffffff;
-          border-color: #4b81df;
-        }
-
-        .activity-banner {
+        .security-banner {
           display: flex;
           align-items: center;
           gap: 12px;
@@ -1239,27 +1374,23 @@ export default function MessagesPage() {
           border: 1px solid
             rgba(78, 142, 255, 0.28);
           border-radius: 12px;
-          background: linear-gradient(
-            90deg,
-            rgba(45, 106, 255, 0.12),
-            rgba(104, 72, 255, 0.07)
-          );
+          background: rgba(45, 106, 255, 0.08);
         }
 
-        .activity-icon {
+        .security-banner > span {
           display: grid;
-          width: 34px;
-          height: 34px;
+          width: 32px;
+          height: 32px;
           place-items: center;
           border-radius: 9px;
-          background: rgba(65, 129, 255, 0.15);
+          background: #268eff;
         }
 
-        .activity-banner strong {
+        .security-banner strong {
           font-size: 12px;
         }
 
-        .activity-banner p {
+        .security-banner p {
           margin: 3px 0 0;
           color: #97a4c5;
           font-size: 11px;
@@ -1269,7 +1400,6 @@ export default function MessagesPage() {
           flex: 1;
           padding: 22px 24px;
           overflow-y: auto;
-          scroll-behavior: smooth;
         }
 
         .date-divider {
@@ -1286,8 +1416,7 @@ export default function MessagesPage() {
           font-size: 10px;
         }
 
-        .message-row,
-        .typing-row {
+        .message-row {
           display: flex;
           align-items: flex-end;
           gap: 9px;
@@ -1299,22 +1428,16 @@ export default function MessagesPage() {
         }
 
         .message-avatar {
-          display: grid;
-          flex: 0 0 auto;
           width: 30px;
           height: 30px;
-          place-items: center;
           border-radius: 9px;
           font-size: 9px;
-          font-weight: 800;
         }
 
         .message-bubble {
           max-width: 520px;
           padding: 13px 15px 9px;
           border-radius: 15px;
-          box-shadow: 0 9px 25px
-            rgba(0, 0, 0, 0.13);
         }
 
         .contact-message {
@@ -1334,6 +1457,8 @@ export default function MessagesPage() {
 
         .message-bubble p {
           margin: 0;
+          white-space: pre-wrap;
+          overflow-wrap: anywhere;
           font-size: 13px;
           line-height: 1.55;
         }
@@ -1351,33 +1476,6 @@ export default function MessagesPage() {
           color: #7f8baa;
           font-size: 9px;
           text-align: right;
-        }
-
-        .typing-bubble {
-          display: flex;
-          align-items: center;
-          gap: 4px;
-          padding: 12px 15px;
-          border: 1px solid #292f4d;
-          border-radius: 15px 15px 15px 5px;
-          background: #191d31;
-        }
-
-        .typing-bubble span {
-          width: 6px;
-          height: 6px;
-          border-radius: 50%;
-          background: #8090ba;
-          animation: typing 1.2s infinite
-            ease-in-out;
-        }
-
-        .typing-bubble span:nth-child(2) {
-          animation-delay: 0.15s;
-        }
-
-        .typing-bubble span:nth-child(3) {
-          animation-delay: 0.3s;
         }
 
         .composer {
@@ -1399,13 +1497,9 @@ export default function MessagesPage() {
           background: #0a0d19;
         }
 
-        .composer input:focus {
-          border-color: #4a87f8;
-        }
-
         .icon-button,
         .send-button {
-          border: none;
+          border: 0;
           border-radius: 10px;
           cursor: pointer;
         }
@@ -1424,11 +1518,15 @@ export default function MessagesPage() {
             #8454f4
           );
           font-weight: 800;
-          box-shadow: 0 8px 20px
-            rgba(72, 105, 255, 0.22);
+        }
+
+        .send-button:disabled {
+          opacity: 0.55;
+          cursor: not-allowed;
         }
 
         .contact-panel {
+          min-width: 0;
           padding: 28px 24px;
           overflow-y: auto;
           text-align: center;
@@ -1471,7 +1569,6 @@ export default function MessagesPage() {
           place-items: center;
           border-radius: 50%;
           background: #2a9cff;
-          color: #ffffff;
         }
 
         .contact-info {
@@ -1497,6 +1594,7 @@ export default function MessagesPage() {
           display: block;
           margin-top: 5px;
           font-size: 12px;
+          text-transform: capitalize;
         }
 
         .green-text {
@@ -1508,7 +1606,7 @@ export default function MessagesPage() {
           margin-top: 16px;
           padding: 13px;
           color: #ffffff;
-          border: none;
+          border: 0;
           border-radius: 10px;
           background: linear-gradient(
             135deg,
@@ -1519,121 +1617,25 @@ export default function MessagesPage() {
           cursor: pointer;
         }
 
-        .profile-metrics {
-          display: grid;
-          grid-template-columns: repeat(3, 1fr);
-          gap: 8px;
-          margin-top: 16px;
-        }
-
-        .profile-metrics div {
-          padding: 12px 6px;
-          border: 1px solid #292e49;
-          border-radius: 10px;
-          background: #171b2e;
-        }
-
-        .profile-metrics strong,
-        .profile-metrics span {
-          display: block;
-        }
-
-        .profile-metrics strong {
-          font-size: 15px;
-        }
-
-        .profile-metrics span {
-          margin-top: 5px;
-          color: #8995b5;
-          font-size: 8px;
-        }
-
         .shared-section {
           margin-top: 26px;
           text-align: left;
         }
 
-        .section-heading {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-        }
-
-        .section-heading h3 {
-          font-size: 14px;
-        }
-
-        .section-heading span {
-          color: #6fa8ff;
-          font-size: 10px;
-          cursor: pointer;
-        }
-
-        .shared-grid {
+        .empty-media {
           display: grid;
-          grid-template-columns: repeat(2, 1fr);
-          gap: 9px;
           margin-top: 10px;
-        }
-
-        .media-card {
-          padding: 0 0 10px;
-          overflow: hidden;
-          color: #ffffff;
-          text-align: left;
-          border: 1px solid #292e49;
-          border-radius: 10px;
-          background: #171b2e;
-          cursor: pointer;
-        }
-
-        .media-preview {
-          display: grid;
-          width: 100%;
-          height: 68px;
-          margin-bottom: 9px;
+          padding: 25px 12px;
           place-items: center;
-          font-size: 20px;
-        }
-
-        .video-preview {
-          background:
-            linear-gradient(
-              rgba(12, 16, 34, 0.25),
-              rgba(12, 16, 34, 0.75)
-            ),
-            linear-gradient(
-              135deg,
-              #265b9b,
-              #2d204f
-            );
-        }
-
-        .report-preview {
-          background: linear-gradient(
-            135deg,
-            #233154,
-            #13182a
-          );
-        }
-
-        .media-card strong,
-        .media-card small {
-          display: block;
-          padding: 0 9px;
-        }
-
-        .media-card strong {
-          overflow: hidden;
-          font-size: 10px;
-          text-overflow: ellipsis;
-          white-space: nowrap;
-        }
-
-        .media-card small {
-          margin-top: 4px;
           color: #8995b5;
-          font-size: 8px;
+          border: 1px dashed #303650;
+          border-radius: 11px;
+          background: #15192b;
+        }
+
+        .empty-media p {
+          margin: 8px 0 0;
+          font-size: 11px;
         }
 
         .safety-actions {
@@ -1656,30 +1658,95 @@ export default function MessagesPage() {
           border-color: rgba(255, 79, 109, 0.28);
         }
 
-        @keyframes pulse {
-          0%,
-          100% {
-            box-shadow: 0 0 0 0
-              rgba(55, 214, 141, 0.35);
-          }
-
-          50% {
-            box-shadow: 0 0 0 5px
-              rgba(55, 214, 141, 0);
-          }
+        .page-state,
+        .empty-chat,
+        .no-messages,
+        .panel-state,
+        .empty-inbox,
+        .contact-empty {
+          display: grid;
+          place-items: center;
+          color: #8e99b8;
+          text-align: center;
         }
 
-        @keyframes typing {
-          0%,
-          60%,
-          100% {
-            transform: translateY(0);
-            opacity: 0.5;
-          }
+        .page-state {
+          min-height: 550px;
+          border: 1px solid #292d48;
+          border-radius: 18px;
+          background: #101426;
+        }
 
-          30% {
-            transform: translateY(-4px);
-            opacity: 1;
+        .empty-chat {
+          height: 100%;
+          padding: 40px;
+        }
+
+        .empty-chat-illustration,
+        .state-icon {
+          margin-bottom: 15px;
+          font-size: 36px;
+        }
+
+        .empty-chat h2,
+        .page-state h2,
+        .no-messages h3 {
+          margin: 0;
+          color: #ffffff;
+        }
+
+        .empty-chat p,
+        .page-state p,
+        .no-messages p {
+          max-width: 370px;
+          line-height: 1.6;
+        }
+
+        .empty-inbox {
+          padding: 55px 24px;
+        }
+
+        .empty-inbox strong {
+          color: #ffffff;
+        }
+
+        .empty-inbox p {
+          margin: 8px 0 0;
+          line-height: 1.5;
+          font-size: 11px;
+        }
+
+        .panel-state {
+          padding: 50px 20px;
+        }
+
+        .message-loader {
+          height: 100%;
+        }
+
+        .contact-empty {
+          height: 100%;
+          line-height: 1.6;
+        }
+
+        .loader {
+          width: 30px;
+          height: 30px;
+          margin-bottom: 14px;
+          border: 3px solid #28304f;
+          border-top-color: #3d98ff;
+          border-radius: 50%;
+          animation: spin 0.8s linear infinite;
+        }
+
+        .small-loader {
+          width: 22px;
+          height: 22px;
+        }
+
+        @keyframes spin {
+          to {
+            transform: rotate(360deg);
           }
         }
 
@@ -1704,14 +1771,18 @@ export default function MessagesPage() {
             padding: 25px 18px;
           }
 
+          .page-header {
+            flex-direction: column;
+          }
+
           .messages-layout {
             grid-template-columns: 1fr;
             height: auto;
           }
 
           .conversation-panel {
-            max-height: 430px;
-            border-right: none;
+            max-height: 420px;
+            border-right: 0;
             border-bottom: 1px solid #292d48;
           }
 
@@ -1721,16 +1792,11 @@ export default function MessagesPage() {
         }
 
         @media (max-width: 560px) {
-          .page-header {
-            flex-direction: column;
-          }
-
           h1 {
             font-size: 28px;
           }
 
-          .chat-actions button:first-child,
-          .composer .icon-button:nth-child(2) {
+          .chat-actions button:first-child {
             display: none;
           }
 
@@ -1739,7 +1805,6 @@ export default function MessagesPage() {
           }
 
           .composer {
-            gap: 7px;
             padding: 13px;
           }
 
